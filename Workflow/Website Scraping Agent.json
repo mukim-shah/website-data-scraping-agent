@@ -1,0 +1,316 @@
+{
+  "name": "Website Scraping Agent",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        96
+      ],
+      "id": "d231c9c4-6a0a-4942-bf44-47350ec8948a",
+      "name": "Start Workflow"
+    },
+    {
+      "parameters": {
+        "url": "https://re26.mapyourshow.com/8_0/ajax/remote-proxy.cfm",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "search"
+            },
+            {
+              "name": "searchtype",
+              "value": "exhibitorgallery"
+            },
+            {
+              "name": "searchsize",
+              "value": "50"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json, text/javascript, /; q=0.01"
+            },
+            {
+              "name": "x-requested-with",
+              "value": "XMLHttpRequest"
+            },
+            {
+              "name": "user-agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+            },
+            {
+              "name": "referer",
+              "value": "https://re26.mapyourshow.com/8_0/explore/exhibitor-gallery.cfm?featured=false"
+            },
+            {
+              "name": "origin",
+              "value": "https://re26.mapyourshow.com/"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -96,
+        96
+      ],
+      "id": "18f5b327-17b5-4e71-940b-81d27f196145",
+      "name": "HTTP Request "
+    },
+    {
+      "parameters": {
+        "jsCode": "// sol-1\n// const exhibitors = items[0].json.DATA.results.exhibitor.hit;\n\n// return exhibitors.map(e => {\n\n//   const f = e.fields;\n\n//   const id = f.exhid_l;\n//   const company = f.exhname_t;\n\n//   return {\n//     json: {\n//       company: company,\n//       id: id,\n//       url: \"https://re26.mapyourshow.com/8_0/exhibitor/exhibitor-details.cfm?exhid=\" + id\n//     }\n//   };\n\n// });\n\n// sol-2  best best solution for me \nconst exhibitors = items[0].json.DATA.results.exhibitor.hit;\n\nreturn exhibitors.map(e => {\n\n  const f = e.fields;\n\n  const id = f.exhid_l;\n  const company = f.exhname_t;\n\n  return {\n    json: {\n      company: company,\n      id: id,\n      url: \"https://re26.mapyourshow.com/8_0/exhibitor/exhibitor-details.cfm?exhid=\" + id\n    }\n  };\n\n});\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        96
+      ],
+      "id": "3c5e8f38-21b3-46a7-85ab-5b7bab9fa781",
+      "name": "Extract Exhibitor Links"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        352,
+        96
+      ],
+      "id": "a6aac2d9-2999-4f5d-8e36-43da631d3f30",
+      "name": "Loop Through Exhibitors"
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"url\"]}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "user-agent",
+              "value": "Mozilla/5.0"
+            },
+            {
+              "name": "accept",
+              "value": "text/html"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        656,
+        32
+      ],
+      "id": "51c08fd1-95e3-439f-b52d-e5cdabaa11ec",
+      "name": "Fetch Exhibitor Detail Page"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = items[0].json.data;\n\n// company name\nconst companyMatch = html.match(/<title>.*?\\|\\s*(.*?)<\\/title>/i);\nconst company = companyMatch ? companyMatch[1].trim() : \"\";\n\n// description\nconst descMatch = html.match(/meta name=\"description\" content=\"([^\"]+)\"/i);\nconst description = descMatch ? descMatch[1] : \"\";\n\n// detail page url\nconst detailMatch = html.match(/canonical\\\" href=\\\"([^\\\"]+)\\\"/i);\nconst detailUrl = detailMatch ? detailMatch[1] : \"\";\n\nreturn [\n  {\n    json: {\n      company,\n      description,\n      detailUrl\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        32
+      ],
+      "id": "9083612d-0f3d-4d88-9559-06855825cdfd",
+      "name": "Extract Company Data"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1PLtUCGEzu9-Jzdd-PbfGr76uUenorKcaUFm8dIcj2G8/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1PLtUCGEzu9-Jzdd-PbfGr76uUenorKcaUFm8dIcj2G8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Company Name": "={{ $json.company }}",
+            "\t\tdescription": "={{ $json.description }}",
+            "url": "={{ $json.detailUrl }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Company Name",
+              "displayName": "Company Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "\t\tdescription",
+              "displayName": "\t\tdescription",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        96
+      ],
+      "id": "89dcdfc4-953d-459e-b56b-2f597e931ea8",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ffipCyaU6Lscaa7H",
+          "name": "Google Sheets account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Workflow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request ": {
+      "main": [
+        [
+          {
+            "node": "Extract Exhibitor Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Exhibitor Links": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Exhibitors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Through Exhibitors": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fetch Exhibitor Detail Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Exhibitor Detail Page": {
+      "main": [
+        [
+          {
+            "node": "Extract Company Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Company Data": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Exhibitors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "98e5de7b-e752-4a9b-843f-249753cf654a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "100f2c6909163e21d8389f5d02a743e955442e5e9237849b36a6f4dd57e0ec4c"
+  },
+  "id": "8tzfOzF5N5rANUnM",
+  "tags": []
+}
